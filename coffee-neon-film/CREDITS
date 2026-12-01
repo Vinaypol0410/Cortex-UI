@@ -1,0 +1,10 @@
+coffee-neon — credits
+
+Picture:  drawn entirely in code (Canvas 2D). No images, textures, fonts or footage from third parties.
+          The block lettering of the closing sign is an original monoline glyph table written for this film.
+Sound:    every sound and the whole score are synthesised with numpy/scipy (no samples, no sample libraries,
+          no voice engine). Original composition.
+Tools:    Lemo-Opuscar toolkit (core/render: static server, frame capture, reading-time check, mux), Playwright
+          (Apache-2.0) driving headless Chromium, ffmpeg (LGPL/GPL build as installed) with x264 and AAC,
+          numpy, scipy and soundfile (BSD).
+Content:  the farm, its family and every name are fictional/unspecified; the only words in the film are in content.json.
