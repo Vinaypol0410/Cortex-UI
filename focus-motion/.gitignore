@@ -1,0 +1,7 @@
+# working files that are regenerated or only needed during review
+.tesseract-work/scratch/
+.tesseract-work/critic-input/
+.tesseract-work/critic-frames/
+.tesseract-work/action.schema.json
+.tesseract-work/doc.schema.json
+.tesseract-work/__pycache__/
