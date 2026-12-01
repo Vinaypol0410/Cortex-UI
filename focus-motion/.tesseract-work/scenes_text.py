@@ -2,9 +2,14 @@ from lib import *
 from scenes_bg import effect, prop_anim
 
 # ---- timeline (ms) ----
-S1, S1_END = 0, 4300
-S2, S2_END = 3500, 7600
-WIPE = (3480, 4180)           # soft wipe that clears scene 1 and lands scene 2
+S1, S1_END = 0, 3900
+S2, S2_END = 3100, 7200
+WIPE = (3100, 3800)           # soft wipe that clears scene 1 and lands scene 2
+HEAD = 240                    # one headline size for scenes 1, 2 and 5
+TRACK = 7                     # looser, more elegant tracking
+Y_BASE = CY + 80              # baseline of the headline
+Y_RULE_TOP = CY - 235         # silver rule above the headline
+Y_RULE_BOT = CY + 215         # gold rule below the headline
 
 GS = {}   # group id -> absolute start (child ranges are relative to the parent group)
 def rel(parent, start, end):
@@ -18,7 +23,7 @@ def group(b, gid, name, start, end, anchor=(CX, CY), parent=None):
     if parent is not None: a["parentLayerId"]=parent
     b.add(a)
 
-def text(b, lid, parent, name, s, start, end, x, y, size, color=WHITE, tracking=-4, animators=None, just="center"):
+def text(b, lid, parent, name, s, start, end, x, y, size, color=WHITE, tracking=TRACK, animators=None, just="center"):
     a = {"type":"createFxTextLayer","compositionId":"main","layerId":lid,"parentLayerId":parent,"name":name,"insertIndex":0,
          "activeRange":rel(parent,start,end),"transform":tf(x,y),
          "sourceText":{"text":s,"fontFamily":FONT_FAMILY,"fontStyle":FONT_STYLE,"fontSize":size,"fillColor":color,
@@ -27,17 +32,16 @@ def text(b, lid, parent, name, s, start, end, x, y, size, color=WHITE, tracking=
     b.add(a)
 
 def bar(b, lid, parent, name, start, end, cx, cy, w, h, color, op=100, round_=0, ax=None, ay=None):
-    """Rect centred on (cx,cy) by default; ax/ay override anchor (layer-local px)."""
     ax = w/2 if ax is None else ax; ay = h/2 if ay is None else ay
     a = {"type":"createFxRectLayer","compositionId":"main","layerId":lid,"parentLayerId":parent,"name":name,"insertIndex":0,
          "activeRange":rel(parent,start,end),"transform":tf(cx-w/2+ax, cy-h/2+ay, ax, ay, 100,100,0,op),
          "rect":{"size":[w,h],"fillColor":color,"roundness":round_}}
     b.add(a)
 
-def word_animator(b, aid, sid, based="characters", offset=-100, WIDTH=38):
+def word_animator(b, aid, sid, based="characters", WIDTH=24):
     return {"id":aid,"name":"Focus pull","opacity":0,"scale":[80,80],"blur":[46,46],"tracking":26,"position":[0,46],
             "selectors":[{"id":sid,"start":0,"end":WIDTH,"units":"percentage","basedOn":based,"mode":"add","amount":100,
-                          "shape":"rampUp","offset":offset}]}
+                          "shape":"rampUp","offset":-100}]}
 
 def style_anim(b, lid, item, prop, code):
     b.add({"type":"setFxLayerStyleAnimator","compositionId":"main","layerId":lid,"itemId":item,"propertyName":prop,
@@ -47,33 +51,33 @@ def fx_anim(b, lid, eid, param, code):
     b.add({"type":"setFxLayerEffectParamAnimator","compositionId":"main","layerId":lid,"effectId":eid,"paramName":param,
            "dependencies":[],"animator":{"type":"jsScript","layerTimeJsCode":js(code)}})
 
+def rules(b, g, base, start, end, top_w=760, bot_w=520):
+    """The one accent system: silver rule above (framing), gold rule below (the point)."""
+    bar(b,base+3,g,"Silver rule",start,end,CX,Y_RULE_TOP,top_w,3,SILVER,60)
+    bar(b,base+2,g,"Gold rule",start,end,CX,Y_RULE_BOT,bot_w,6,GOLD,100)
+
 # ---------------- Scene 1 ----------------
 def scene1(b):
     g=1000; group(b,g,"Scene 1 - Focus is not willpower",S1,S1_END)
-    # accents first (behind text): long silver hairline below, short gold hairline above
-    bar(b,1003,g,"Silver hairline",S1,S1_END,CX,CY+210,1900,3,SILVER,60)
-    bar(b,1002,g,"Gold hairline",S1,S1_END,CX,CY-300,560,6,GOLD,100)
+    rules(b,g,1000,S1,S1_END)
     aid,sid=b.nid(),b.nid()
-    text(b,1001,g,"Headline",S1_TEXT:="Focus is not willpower",S1,S1_END,CX,CY+80,230,WHITE,-4,[word_animator(b,aid,sid)])
-    style_anim(b,1001,sid,"offset","const x=nz(T,0.15,1.9);return mix(-38,100,x*x*(3-2*x));")
-    # whole-line settle with slight overshoot from 92% -> 100%
-    prop_anim(b,1001,"scaleX","return 100*(mix(0.90,1,eob(nz(T,0.2,1.3),1.1))*(1+0.012*nz(T,1.2,4.3)));")
-    prop_anim(b,1001,"scaleY","return 100*(mix(0.90,1,eob(nz(T,0.2,1.3),1.1))*(1+0.012*nz(T,1.2,4.3)));")
-    # soft glow while the letters assemble, easing down to a whisper
+    text(b,1001,g,"Headline","Focus is not willpower",S1,S1_END,CX,Y_BASE,HEAD,WHITE,TRACK,[word_animator(b,aid,sid,"characters",24)])
+    # letters assemble one after another: each scales up from 80% and pulls into focus
+    style_anim(b,1001,sid,"offset","const x=nz(T,0.25,1.85);return mix(-0.24,1,x*x*(3-2*x));")
+    sc="return 100*(mix(0.94,1,eob(nz(T,0.3,1.6),1.1))*(1+0.012*nz(T,1.2,3.9)));"
+    prop_anim(b,1001,"scaleX",sc); prop_anim(b,1001,"scaleY",sc)
     gid_=b.nid()
-    effect(b,1001,"glow",{"glowThreshold":0.6,"glowRadius":110,"glowIntensity":0.3},gid_)
-    fx_anim(b,1001,gid_,"glowIntensity","const k=Math.sin(Math.PI*nz(T,0.15,2.1));return 0.10+0.26*k*k;")
-    # accent sync: hairlines grow with the first letters
-    prop_anim(b,1002,"scaleX","return 100*eo4(nz(T,0.15,1.15));")
-    prop_anim(b,1003,"scaleX","return 100*eo4(nz(T,0.35,1.9));")
-    prop_anim(b,1002,"opacity","return 100*nz(T,0.15,0.6);")
-    prop_anim(b,1003,"opacity","return 55*nz(T,0.35,1.0);")
-    # exit handled by wipe matte (scene 1 hidden by inverted matte)
+    effect(b,1001,"glow",{"glowThreshold":0.7,"glowRadius":120,"glowIntensity":0.2},gid_)
+    fx_anim(b,1001,gid_,"glowIntensity","const k=Math.sin(Math.PI*nz(T,0.2,2.2));return 0.06+0.2*k*k;")
+    prop_anim(b,1002,"scaleX","return 100*eo4(nz(T,0.2,1.2));")
+    prop_anim(b,1003,"scaleX","return 100*eo4(nz(T,0.15,1.3));")
+    prop_anim(b,1002,"opacity","return 100*(100*eo4(nz(T,0.2,1.2))>4?1:0)*nz(T,0.2,0.6);")
+    prop_anim(b,1003,"opacity","return 60*(100*eo4(nz(T,0.15,1.3))>4?1:0)*nz(T,0.15,0.6);")
 
-# ---------------- Wipe (matte drives scene 1 exit; gold edge line rides it) ----------------
+# ---------------- Wipe (matte clears scene 1; gold edge rides it) ----------------
 def wipe(b):
     t0,t1=WIPE; MW=W+500; d0=(t0-S1)/1000; d1=(t1-S1)/1000
-    p0=-MW; p1=W-0.86*MW+12          # matte rect left: all visible -> all hidden
+    p0=-MW; p1=W-0.86*MW+12
     m=1910
     b.add({"type":"createFxRectLayer","compositionId":"main","layerId":m,"name":"Wipe matte (S1 exit)","insertIndex":0,
            "activeRange":{"start":S1,"duration":S1_END-S1},"transform":tf(p0,0,0,0),
@@ -82,9 +86,13 @@ def wipe(b):
                                 "stops":[{"offset":0,"color":[1,1,1,1]},{"offset":0.86,"color":[1,1,1,1]},{"offset":1,"color":[1,1,1,0]}]}}})
     prop_anim(b,m,"positionX",f"return {p0}+({p1}-({p0}))*eio(nz(T,{d0},{d1}));")
     b.add({"type":"setFxLayerTrackMatte","compositionId":"main","layerId":1000,"matteLayerId":m,"mode":"alphaInverted"})
-    # travelling gold edge rides the centre of the soft edge
+    # travelling gold edge: a thin vertical line that fades out toward top and bottom (a designed shape, not a bare hairline)
     e=1911
-    bar(b,e,None,"Wipe edge",t0-80,t1+80,0,CY,6,H+200,GOLD,95)
+    b.add({"type":"createFxRectLayer","compositionId":"main","layerId":e,"name":"Wipe edge","insertIndex":0,
+           "activeRange":{"start":t0-80,"duration":(t1-t0)+160},"transform":tf(0,CY,4,H*0.4,100,100,0,95),
+           "rect":{"size":[8,H*0.8],"fillColor":[0,0,0,0],
+                   "fillPaint":{"type":"gradient","gradientType":"linear","start":[0,0],"end":[0,H*0.8],
+                                "stops":[{"offset":0,"color":[0.86,0.72,0.46,0]},{"offset":0.5,"color":[0.95,0.8,0.52,1]},{"offset":1,"color":[0.86,0.72,0.46,0]}]}}})
     code=f"const x={p0}+({p1}-({p0}))*eio(nz(T,0.08,{(t1-t0)/1000+0.08}));return x+{0.93*MW};"
     prop_anim(b,e,"positionX",code)
     prop_anim(b,e,"opacity",f"return 95*Math.sin(Math.PI*nz(T,0.08,{(t1-t0)/1000+0.08}));")
@@ -92,18 +100,16 @@ def wipe(b):
 # ---------------- Scene 2 ----------------
 def scene2(b):
     g=2000; group(b,g,"Scene 2 - Removing options",S2,S2_END)
-    bar(b,2003,g,"Silver hairline",S2,S2_END,CX,CY-330,1500,3,SILVER,60)
-    bar(b,2002,g,"Gold hairline",S2,S2_END,CX,CY+215,640,6,GOLD,100)
+    rules(b,g,2000,S2,S2_END,top_w=760,bot_w=520)
     aid,sid=b.nid(),b.nid()
-    text(b,2001,g,"Headline","It’s about removing options",S2,S2_END,CX,CY+80,230,WHITE,-4,[word_animator(b,aid,sid,"words",WIDTH=45)])
+    text(b,2001,g,"Headline","It’s about removing options",S2,S2_END,CX,Y_BASE,HEAD,WHITE,TRACK,[word_animator(b,aid,sid,"words",30)])
     # words land right behind the wipe edge
-    style_anim(b,2001,sid,"offset","const x=nz(T,0.3,1.75);return mix(-45,100,x*x*(3-2*x));")
-    prop_anim(b,2001,"scaleX","return 100*(mix(0.92,1,eob(nz(T,0.5,1.5),1.2))*(1+0.010*nz(T,1.4,4.1)));")
-    prop_anim(b,2001,"scaleY","return 100*(mix(0.92,1,eob(nz(T,0.5,1.5),1.2))*(1+0.010*nz(T,1.4,4.1)));")
-    # accents slide + fade, synced with the words
-    prop_anim(b,2002,"positionX",f"return {CX-320+320}+mix(380,0,eo4(nz(T,0.6,1.5)));")
-    prop_anim(b,2002,"opacity","return 100*nz(T,0.6,1.0);")
-    prop_anim(b,2003,"positionX",f"return {CX-750+750}-mix(380,0,eo4(nz(T,0.5,1.4)));")
-    prop_anim(b,2003,"opacity","return 55*nz(T,0.5,0.95);")
-    # exit: soft blur + drift + fade
-    prop_anim(b,g,"opacity","return 100*(1-eo3(nz(T,3.55,4.1)));")
+    style_anim(b,2001,sid,"offset","const x=nz(T,0.4,1.7);return mix(-0.30,1,x*x*(3-2*x));")
+    sc="return 100*(mix(0.93,1,eob(nz(T,0.45,1.5),1.2))*(1+0.010*nz(T,1.4,4.1)));"
+    prop_anim(b,2001,"scaleX",sc); prop_anim(b,2001,"scaleY",sc)
+    # rules slide in from opposite sides, in step with the words
+    prop_anim(b,2002,"positionX",f"return {CX}+mix(380,0,eo4(nz(T,0.5,1.4)));")
+    prop_anim(b,2002,"opacity","return 100*nz(T,0.5,0.9);")
+    prop_anim(b,2003,"positionX",f"return {CX}-mix(380,0,eo4(nz(T,0.4,1.3)));")
+    prop_anim(b,2003,"opacity","return 60*nz(T,0.4,0.85);")
+    prop_anim(b,g,"opacity","return 100*(1-eo3(nz(T,3.5,4.0)));")
