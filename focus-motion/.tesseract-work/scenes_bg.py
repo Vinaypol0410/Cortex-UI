@@ -27,7 +27,7 @@ def backdrop(b):
     gid = 3
     b.add({"type":"createFxGroupLayer","compositionId":"main","layerId":gid,"name":"Light rays","insertIndex":0,
            "activeRange":AR,"transform":tf()})
-    rays = [(-300,0.0,0.040,520),(500,1.7,0.030,420),(1350,3.1,0.048,640),(2300,4.4,0.030,440),(3150,5.6,0.038,560)]
+    rays = [(-300,0.0,0.055,520),(500,1.7,0.030,420),(1350,3.1,0.075,640),(2300,4.4,0.030,440),(3150,5.6,0.038,560)]
     for i,(x0,ph,op,wd) in enumerate(rays):
         lid = 10+i
         b.add({"type":"createFxRectLayer","compositionId":"main","layerId":lid,"parentLayerId":gid,"name":f"Ray {i+1}","insertIndex":0,

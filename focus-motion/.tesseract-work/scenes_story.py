@@ -1,12 +1,12 @@
 import random, math
 from lib import *
 from scenes_bg import effect, prop_anim, DUR
-from scenes_text import (group, text, bar, word_animator, style_anim, fx_anim, rel, GS, rules,
+from scenes_text import (S2_B1, group, text, bar, word_animator, style_anim, fx_anim, rel, GS, rules,
                          HEAD, TRACK, Y_BASE, Y_RULE_TOP, Y_RULE_BOT)
 
-S3, S3_END = 6600, 10400
-S4, S4_END = 9700, 12350
-S5, S5_END = 11950, 16000
+S3, S3_END = 6500, 10300
+S4, S4_END = 9500, 12100
+S5, S5_END = 11500, 16000
 
 PW, PH = 560, 1140          # phone size
 SW0, SW1 = 1.25, 2.2        # dissolve sweep (layer seconds), symmetric: both long edges first, centre last
@@ -26,10 +26,16 @@ def scene3(b):
     rnd=random.Random(11)
     pg=3002; group(b,pg,"Particles",S3,S3_END,parent=g)
     xmin,xmax=CX-PW/2,CX+PW/2; ymin,ymax=CY-PH/2,CY+PH/2
+    # app tiles (the "options") on the screen: 3 columns x 4 rows, a few carry a gold notification dot
+    TS,GAP=92,34; gx0=CX-(3*TS+2*GAP)/2; gy0=CY-330
+    tiles=[(gx0+c*(TS+GAP)+TS/2, gy0+r*(TS+GAP)+TS/2) for r in range(4) for c in range(3)]
+    badges={1,4,6,9,10}
     N=300
     for i in range(N):
         lid=3100+i
-        if rnd.random()<0.5:       # along the outline of the rounded body
+        if rnd.random()<0.5:       # released from an app tile
+            tx,ty=rnd.choice(tiles); x=tx+rnd.uniform(-TS/2,TS/2); y=ty+rnd.uniform(-TS/2,TS/2)
+        elif rnd.random()<0.5:       # along the outline of the rounded body
             per=2*(PW-192)+2*(PH-192)+2*math.pi*96; t=rnd.random()*per
             if t<PW-192: x,y=xmin+96+t,ymin
             elif t<PW-192+math.pi*48: a=(t-(PW-192))/96; x,y=xmax-96+96*math.sin(a),ymin+96-96*math.cos(a)
@@ -68,9 +74,13 @@ def scene3(b):
          {"type":"gradient","gradientType":"radial","start":[(PW-70)/2,160],"end":[(PW-70)/2+520,160],
           "stops":[{"offset":0,"color":[0.45,0.55,0.72,0.34]},{"offset":1,"color":[0.3,0.38,0.5,0]}]})
     rect(b,3012,pid,"Speaker slot",S3,S3_END,CX,CY-PH/2+58,120,8,4,SILVER,op=85)
+    for n_,(tx,ty) in enumerate(tiles):
+        rect(b,3500+n_,pid,f"App tile {n_+1}",S3,S3_END,tx,ty,TS,TS,24,[0.55,0.62,0.74,1],op=30)
+        if n_ in badges:
+            rect(b,3530+n_,pid,f"Notification dot {n_+1}",S3,S3_END,tx+TS/2-6,ty-TS/2+6,26,26,13,GOLD,op=95)
     sc="return 100*mix(0.80,1,eob(nz(T,0.1,1.05),1.3))*(1+0.02*nz(T,1,3.0));"
     prop_anim(b,pid,"scaleX",sc); prop_anim(b,pid,"scaleY",sc)
-    prop_anim(b,pid,"opacity","return 100*nz(T,0.1,0.55);")
+    prop_anim(b,pid,"opacity",f"return 100*nz(T,0.1,0.55)*(1-nz(T,{SW0+0.35*(SW1-SW0):.3f},{SW1+0.05:.3f}));")
     bl=b.nid(); effect(b,pid,"gaussianBlur",{"blurriness":0},bl)
     fx_anim(b,pid,bl,"blurriness","return 46*Math.pow(1-nz(T,0.1,0.95),2);")
     # symmetric dissolve matte: a soft-edged centre band that narrows to nothing (visible where alpha = 1)
@@ -89,9 +99,9 @@ def scene3(b):
 # ---------------- Scene 4: One task. One timer. ----------------
 def scene4(b):
     g=4000; group(b,g,"Scene 4 - One task. One timer.",S4,S4_END)
-    size=288
+    size=330
     y1,y2=CY-165,CY+165
-    R=870
+    R=980
     # timer dial: draws in step with "One timer." and closes
     ring=4010
     b.add({"type":"createFxShapeLayer","compositionId":"main","layerId":ring,"parentLayerId":g,"name":"Timer dial","insertIndex":0,
@@ -122,51 +132,62 @@ def scene4(b):
                        "fillPaint":{"type":"gradient","gradientType":"radial","start":[w_/2,h_/2],"end":[w_/2+1300,h_/2],
                                     "stops":[{"offset":0,"color":[0.62,0.72,0.95,1]},{"offset":1,"color":[0.4,0.5,0.8,0]}]}}})
         b.add({"type":"updateRectLayer","compositionId":"main","layerId":pid_,"values":{"blendMode":"screen"}})
-        prop_anim(b,pid_,"opacity",f"const u=T-{t0};return u<0?0:26*Math.exp(-5.5*u)*nz(u,0,0.03);")
+        prop_anim(b,pid_,"opacity",f"const u=T-{t0};return u<0?0:40*Math.exp(-5.5*u)*nz(u,0,0.03);")
     for n_,(label,yc,t0) in enumerate([("One task.",y1,0.15),("One timer.",y2,0.75)]):
         lg=4100+n_*100
         group(b,lg,f"Line {n_+1}",S4,S4_END,anchor=(CX,yc),parent=g)
         tid=lg+1
-        text(b,tid,lg,label,label,S4,S4_END,CX,yc+105,size,WHITE,TRACK-6)
+        text(b,tid,lg,label,label,S4,S4_END,CX,yc+120,size,WHITE,TRACK-6)
         b.add({"type":"updateTextLayer","compositionId":"main","layerId":tid,"values":
-               {"dropShadowEnabled":True,"dropShadowColor":[0,0,0,0.62],"dropShadowOffset":[0,46],"dropShadowBlurRadius":110,"dropShadowSpreadRadius":0}})
-        prop_anim(b,tid,"dropShadowBlurRadius",f"return mix(190,95,eo3(nz(T,{t0},{t0+0.7})));")
-        s=f"const x=nz(T,{t0},{t0+0.34});return 100*(1+0.75*Math.pow(1-x,3)-0.025*Math.sin(Math.PI*nz(T,{t0+0.28},{t0+0.7})));"
+               {"dropShadowEnabled":True,"dropShadowColor":[0,0,0,0.85],"dropShadowOffset":[0,64],"dropShadowBlurRadius":130,"dropShadowSpreadRadius":0}})
+        prop_anim(b,tid,"dropShadowBlurRadius",f"return mix(240,120,eo3(nz(T,{t0},{t0+0.7})));")
+        s=f"const x=nz(T,{t0},{t0+0.34});return 100*(1+1.2*Math.pow(1-x,3)-0.04*Math.sin(Math.PI*nz(T,{t0+0.28},{t0+0.7})));"
         prop_anim(b,lg,"scaleX",s); prop_anim(b,lg,"scaleY",s)
         prop_anim(b,lg,"opacity",f"return 100*nz(T,{t0},{t0+0.09});")
         bl=b.nid(); effect(b,lg,"gaussianBlur",{"blurriness":0},bl)
-        fx_anim(b,lg,bl,"blurriness",f"return 70*Math.pow(1-nz(T,{t0},{t0+0.32}),2);")
+        fx_anim(b,lg,bl,"blurriness",f"return 80*Math.pow(1-nz(T,{t0},{t0+0.32}),2);")
+        effect(b,tid,"glow",{"glowThreshold":0.7,"glowRadius":120,"glowIntensity":0.12})
     jolt="const j=(t0)=>{const u=T-t0;return u<0?0:Math.exp(-11*u)*Math.sin(48*u)};"
     prop_anim(b,g,"positionX",jolt+f"return {CX}+7*(j(0.15)+j(0.75));")
     prop_anim(b,g,"positionY",jolt+f"return {CY}+9*(j(0.17)+j(0.77));")
     # clean exit: a quick push-in with blur, not a grey fade
-    ex="const x=eo3(nz(T,2.1,2.5));"
+    ex="const x=eo3(nz(T,2.0,2.45));"
     prop_anim(b,g,"scaleX",ex+"return 100*(1+0.07*x);"); prop_anim(b,g,"scaleY",ex+"return 100*(1+0.07*x);")
     prop_anim(b,g,"opacity",ex+"return 100*(1-x);")
     gb=b.nid(); effect(b,g,"gaussianBlur",{"blurriness":0},gb)
     fx_anim(b,g,gb,"blurriness",ex+"return 50*x;")
 
 # ---------------- Scene 5: Protect your attention. ----------------
-UL_W = 2514   # measured: ink width of the rendered line (tsrct evaluate fx.text-layout)
+UL_W = 3174   # measured ink width of the rendered closer (tsrct evaluate fx.text-layout)
 def scene5(b):
     g=5000; group(b,g,"Scene 5 - Protect your attention",S5,S5_END)
-    bar(b,5003,g,"Silver rule",S5,S5_END,CX,Y_RULE_TOP,760,3,SILVER,60)
-    bar(b,5002,g,"Gold underline",S5,S5_END,CX,Y_RULE_BOT,UL_W,6,GOLD,100,ax=0)
+    yul=Y_BASE+125
+    bar(b,5002,g,"Gold underline",S5,S5_END,CX,yul,UL_W,7,GOLD,100,ax=0)
+    # the gold dot from the timer dial returns here and rides the underline to its end
+    rect(b,5004,g,"Dot glow",S5,S5_END,CX,yul,90,90,45,GOLD,op=0)
+    effect(b,5004,"gaussianBlur",{"blurriness":24})
+    rect(b,5005,g,"Dot",S5,S5_END,CX,yul,34,34,17,GOLD,op=0)
     aid,sid=b.nid(),b.nid()
     text(b,5001,g,"Headline","Protect your attention.",S5,S5_END,CX,Y_BASE,HEAD,WHITE,TRACK,[word_animator(b,aid,sid,"words",30)])
     style_anim(b,5001,sid,"offset","const x=nz(T,0.1,1.5);return mix(-0.30,1,x*x*(3-2*x));")
-    sc="return 100*(mix(0.93,1,eob(nz(T,0.1,1.4),1.0))*(1+0.016*nz(T,1,3.8)));"
+    sc="return 100*mix(0.93,1,eob(nz(T,0.1,1.4),1.0));"
     prop_anim(b,5001,"scaleX",sc); prop_anim(b,5001,"scaleY",sc)
-    # thin gold underline draws left -> right and completes well before the fade, so the line holds clean
-    ul="const x=eio(nz(T,1.0,1.8));"
+    gl=b.nid(); effect(b,5001,"glow",{"glowThreshold":0.7,"glowRadius":120,"glowIntensity":0.2},gl)
+    fx_anim(b,5001,gl,"glowIntensity","const k=Math.sin(Math.PI*nz(T,0.1,2.0));return 0.08+0.18*k*k;")
+    ul="const x=eio(nz(T,1.0,1.9));"
     prop_anim(b,5002,"scaleX",ul+"return 100*x;")
     prop_anim(b,5002,"positionX",f"return {CX-UL_W/2};")
     prop_anim(b,5002,"opacity",ul+"return x>0.03?100:0;")
-    prop_anim(b,5003,"scaleX","return 100*eo4(nz(T,0.25,1.2));")
-    prop_anim(b,5003,"opacity","const x=eo4(nz(T,0.25,1.2));return x>0.03?60*nz(T,0.25,0.6):0;")
+    dx=ul+f"return {CX-UL_W/2}+{UL_W}*x;"
+    prop_anim(b,5005,"positionX",dx); prop_anim(b,5004,"positionX",dx)
+    prop_anim(b,5005,"opacity","return 100*nz(T,1.0,1.15);")
+    prop_anim(b,5004,"opacity","return 55*nz(T,1.0,1.15);")
+    # slow push-in across the hold
+    push="return 100*(1+0.035*nz(T,0.8,4.5));"
+    prop_anim(b,g,"scaleX",push); prop_anim(b,g,"scaleY",push)
 
 def finale(b):
-    """Soft fade to black over the last 500 ms (below the grade layer)."""
+    """Soft fade to black over the last 900 ms (below the grade layer)."""
     b.add({"type":"createFxRectLayer","compositionId":"main","layerId":8000,"name":"Fade to black","insertIndex":0,
            "activeRange":{"start":0,"duration":DUR},"transform":tf(),"rect":{"size":[W,H],"fillColor":[0.02,0.022,0.027,1]}})
-    prop_anim(b,8000,"opacity","const x=nz(T,15.5,16.0);return 100*x*x*(3-2*x);")
+    prop_anim(b,8000,"opacity","const x=nz(T,15.1,16.0);return 100*x*x*(3-2*x);")

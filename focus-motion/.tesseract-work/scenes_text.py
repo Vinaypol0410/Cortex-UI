@@ -3,13 +3,13 @@ from scenes_bg import effect, prop_anim
 
 # ---- timeline (ms) ----
 S1, S1_END = 0, 3900
-S2, S2_END = 3100, 7200
-WIPE = (3100, 3800)           # soft wipe that clears scene 1 and lands scene 2
-HEAD = 240                    # one headline size for scenes 1, 2 and 5
+S2, S2_END = 3000, 7100
+WIPE = (3000, 3900)           # soft wipe that clears scene 1 and lands scene 2
+HEAD = 300                    # one headline size for scenes 1, 2 and 5
 TRACK = 7                     # looser, more elegant tracking
-Y_BASE = CY + 80              # baseline of the headline
-Y_RULE_TOP = CY - 235         # silver rule above the headline
-Y_RULE_BOT = CY + 215         # gold rule below the headline
+Y_BASE = CY + 110              # baseline of the headline
+Y_RULE_TOP = CY - 225         # silver rule above the headline
+Y_RULE_BOT = CY + 270         # gold rule below the headline
 
 GS = {}   # group id -> absolute start (child ranges are relative to the parent group)
 def rel(parent, start, end):
@@ -39,7 +39,7 @@ def bar(b, lid, parent, name, start, end, cx, cy, w, h, color, op=100, round_=0,
     b.add(a)
 
 def word_animator(b, aid, sid, based="characters", WIDTH=24):
-    return {"id":aid,"name":"Focus pull","opacity":0,"scale":[80,80],"blur":[46,46],"tracking":26,"position":[0,46],
+    return {"id":aid,"name":"Focus pull","opacity":0,"scale":[80,80],"blur":[46,46],"position":[0,46],
             "selectors":[{"id":sid,"start":0,"end":WIDTH,"units":"percentage","basedOn":based,"mode":"add","amount":100,
                           "shape":"rampUp","offset":-100}]}
 
@@ -51,10 +51,10 @@ def fx_anim(b, lid, eid, param, code):
     b.add({"type":"setFxLayerEffectParamAnimator","compositionId":"main","layerId":lid,"effectId":eid,"paramName":param,
            "dependencies":[],"animator":{"type":"jsScript","layerTimeJsCode":js(code)}})
 
-def rules(b, g, base, start, end, top_w=760, bot_w=520):
+def rules(b, g, base, start, end, top_w=760, bot_w=520, ytop=None, ybot=None):
     """The one accent system: silver rule above (framing), gold rule below (the point)."""
-    bar(b,base+3,g,"Silver rule",start,end,CX,Y_RULE_TOP,top_w,3,SILVER,60)
-    bar(b,base+2,g,"Gold rule",start,end,CX,Y_RULE_BOT,bot_w,6,GOLD,100)
+    bar(b,base+3,g,"Silver rule",start,end,CX,ytop if ytop is not None else Y_RULE_TOP,top_w,3,SILVER,60)
+    bar(b,base+2,g,"Gold rule",start,end,CX,ybot if ybot is not None else Y_RULE_BOT,bot_w,6,GOLD,100)
 
 # ---------------- Scene 1 ----------------
 def scene1(b):
@@ -95,21 +95,34 @@ def wipe(b):
                                 "stops":[{"offset":0,"color":[0.86,0.72,0.46,0]},{"offset":0.5,"color":[0.95,0.8,0.52,1]},{"offset":1,"color":[0.86,0.72,0.46,0]}]}}})
     code=f"const x={p0}+({p1}-({p0}))*eio(nz(T,0.08,{(t1-t0)/1000+0.08}));return x+{0.93*MW};"
     prop_anim(b,e,"positionX",code)
+    e2=1912
+    b.add({"type":"createFxRectLayer","compositionId":"main","layerId":e2,"name":"Wipe edge glow","insertIndex":0,
+           "activeRange":{"start":t0-80,"duration":(t1-t0)+160},"transform":tf(0,CY,40,H*0.4,100,100,0,20),
+           "rect":{"size":[80,H*0.8],"fillColor":[0.95,0.8,0.52,1]}})
+    effect(b,e2,"gaussianBlur",{"blurriness":56})
+    prop_anim(b,e2,"positionX",code)
+    prop_anim(b,e2,"opacity",f"return 22*Math.sin(Math.PI*nz(T,0.08,{(t1-t0)/1000+0.08}));")
     prop_anim(b,e,"opacity",f"return 95*Math.sin(Math.PI*nz(T,0.08,{(t1-t0)/1000+0.08}));")
 
-# ---------------- Scene 2 ----------------
+# ---------------- Scene 2 (stacked, so it does not repeat scene 1's layout) ----------------
+S2_B1 = CY - 30          # first baseline
+S2_LEAD = 335
 def scene2(b):
     g=2000; group(b,g,"Scene 2 - Removing options",S2,S2_END)
-    rules(b,g,2000,S2,S2_END,top_w=760,bot_w=520)
+    ytop = S2_B1 - 219 - 110
+    ybot = S2_B1 + S2_LEAD + 69 + 100
+    rules(b,g,2000,S2,S2_END,top_w=760,bot_w=520,ytop=ytop,ybot=ybot)
     aid,sid=b.nid(),b.nid()
-    text(b,2001,g,"Headline","It’s about removing options",S2,S2_END,CX,Y_BASE,HEAD,WHITE,TRACK,[word_animator(b,aid,sid,"words",30)])
-    # words land right behind the wipe edge
+    a = word_animator(b,aid,sid,"words",30)
+    text(b,2001,g,"Headline","It\u2019s about\nremoving options",S2,S2_END,CX,S2_B1,HEAD,WHITE,TRACK,[a])
+    b.acts[-1]["sourceText"]["leading"]=S2_LEAD
     style_anim(b,2001,sid,"offset","const x=nz(T,0.4,1.7);return mix(-0.30,1,x*x*(3-2*x));")
     sc="return 100*(mix(0.93,1,eob(nz(T,0.45,1.5),1.2))*(1+0.010*nz(T,1.4,4.1)));"
     prop_anim(b,2001,"scaleX",sc); prop_anim(b,2001,"scaleY",sc)
-    # rules slide in from opposite sides, in step with the words
+    gid_=b.nid()
+    effect(b,2001,"glow",{"glowThreshold":0.7,"glowRadius":120,"glowIntensity":0.12},gid_)
     prop_anim(b,2002,"positionX",f"return {CX}+mix(380,0,eo4(nz(T,0.5,1.4)));")
     prop_anim(b,2002,"opacity","return 100*nz(T,0.5,0.9);")
     prop_anim(b,2003,"positionX",f"return {CX}-mix(380,0,eo4(nz(T,0.4,1.3)));")
     prop_anim(b,2003,"opacity","return 60*nz(T,0.4,0.85);")
-    prop_anim(b,g,"opacity","return 100*(1-eo3(nz(T,3.5,4.0)));")
+    prop_anim(b,g,"opacity","return 100*(1-eo3(nz(T,3.15,3.65)));")
